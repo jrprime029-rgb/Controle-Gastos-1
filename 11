@@ -1,0 +1,251 @@
+echo "# Controle-Gastos-1" >> README.md
+git init
+git add README.md
+git commit -m "first commit"
+git branch -M main
+git remote add origin https://github.com/jrprime029-rgb/Controle-Gastos-1.git
+git push -u origin main
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Controle Financeiro</title>
+
+<!-- Chart.js para gráficos -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+body{
+  font-family: Arial;
+  background:#ccff66;
+  margin:0;
+  text-align:center;
+}
+header{
+  background:#7CFC00;
+  padding:15px;
+  font-size:22px;
+  font-weight:bold;
+}
+.container{ padding:20px; }
+input{ padding:10px; margin:5px; width:200px; border-radius:6px; border:1px solid #999; }
+button{ padding:10px 15px; border:none; border-radius:6px; background:#32cd32; color:white; font-weight:bold; cursor:pointer; }
+button:hover{ background:#2eb82e; }
+.card{ background:white; margin:10px auto; padding:15px; border-radius:10px; width:90%; max-width:320px; box-shadow:0 3px 6px rgba(0,0,0,0.2); text-align:left; }
+#app{ display:none; }
+#addBtn, #calcBtn{ position:fixed; width:60px; height:60px; border-radius:50%; font-size:30px; cursor:pointer; }
+#addBtn{ bottom:25px; right:25px; }
+#calcBtn{ bottom:25px; left:25px; }
+#formDivida{ display:none; margin-top:20px; }
+#calculadora{ display:none; margin-top:20px; }
+canvas{ max-width:90%; margin:auto; display:block; }
+</style>
+
+</head>
+<body>
+
+<header>💰 Controle de Gastos</header>
+
+<div class="container">
+
+<!-- LOGIN E CADASTRO -->
+<div id="login">
+  <h3>Entrar</h3>
+  <input id="usuario" placeholder="Usuário"><br>
+  <input type="password" id="senha" placeholder="Senha"><br>
+  <button onclick="entrar()">Entrar</button>
+
+  <h3>Criar Conta</h3>
+  <input id="novoUsuario" placeholder="Novo usuário"><br>
+  <input type="password" id="novaSenha" placeholder="Nova senha"><br>
+  <button onclick="cadastrar()">Cadastrar</button>
+</div>
+
+<!-- APP PRINCIPAL -->
+<div id="app">
+  <h2>📒 Dívidas</h2>
+  <div id="lista"></div>
+
+  <!-- Formulário nova dívida -->
+  <div id="formDivida">
+    <h3>➕ Nova Dívida</h3>
+    <input id="pessoa" placeholder="Pessoa"><br>
+    <input type="number" id="valor" placeholder="Valor"><br>
+    <input type="date" id="data"><br>
+    <button onclick="adicionar()">Salvar</button>
+  </div>
+
+  <!-- Calculadora de gastos -->
+  <div id="calculadora">
+    <h2>🧮 Resumo</h2>
+    <div id="listaCalc"></div>
+    <h3>Total: G$ <span id="total"></span></h3>
+    <canvas id="graficoGastos"></canvas>
+  </div>
+</div>
+
+<!-- Botões flutuantes -->
+<button id="addBtn" onclick="abrirFormulario()">+</button>
+<button id="calcBtn" onclick="abrirCalculadora()">🧮</button>
+
+</div>
+
+<script>
+// PEGAR DADOS SALVOS
+let usuarioSalvo = localStorage.getItem("usuario");
+let senhaSalva = localStorage.getItem("senha");
+let dividas = JSON.parse(localStorage.getItem("dividas")) || [];
+
+// CADASTRO
+function cadastrar(){
+  let u = document.getElementById("novoUsuario").value;
+  let s = document.getElementById("novaSenha").value;
+
+  if(u==""||s==""){ alert("Preencha todos os campos"); return; }
+
+  localStorage.setItem("usuario",u);
+  localStorage.setItem("senha",s);
+
+  alert("Conta criada!");
+  document.getElementById("novoUsuario").value="";
+  document.getElementById("novaSenha").value="";
+  usuarioSalvo = u;
+  senhaSalva = s;
+}
+
+// LOGIN
+function entrar(){
+  let u = document.getElementById("usuario").value;
+  let s = document.getElementById("senha").value;
+
+  if(u===usuarioSalvo && s===senhaSalva){
+    document.getElementById("login").style.display="none";
+    document.getElementById("app").style.display="block";
+    mostrar();
+  }else{
+    alert("Usuário ou senha errada. Tente novamente.");
+  }
+
+  document.getElementById("usuario").value="";
+  document.getElementById("senha").value="";
+}
+
+// ABRIR FORMULÁRIO DE DÍVIDA
+function abrirFormulario(){
+  let f = document.getElementById("formDivida");
+  f.style.display = (f.style.display=="none") ? "block" : "none";
+}
+
+// ADICIONAR DÍVIDA
+function adicionar(){
+  let pessoa = document.getElementById("pessoa").value;
+  let valor = document.getElementById("valor").value;
+  let data = document.getElementById("data").value;
+
+  if(pessoa==""||valor==""||data==""){ alert("Preencha todos os campos"); return; }
+
+  dividas.push({pessoa,valor,data});
+  localStorage.setItem("dividas",JSON.stringify(dividas));
+
+  document.getElementById("pessoa").value="";
+  document.getElementById("valor").value="";
+  document.getElementById("data").value="";
+
+  mostrar();
+  mostrarCalculo();
+  gerarGrafico();
+}
+
+// MOSTRAR DÍVIDAS
+function mostrar(){
+  let lista = document.getElementById("lista");
+  lista.innerHTML = "";
+  dividas.forEach((item,index)=>{
+    lista.innerHTML+=`
+    <div class="card">
+      💰 <b>${item.pessoa}</b><br>
+      💵 G$ ${item.valor}<br>
+      📅 ${item.data}<br><br>
+      <button onclick="editar(${index})">Editar</button>
+      <button onclick="excluir(${index})">Excluir</button>
+    </div>
+    `;
+  });
+}
+
+// EDITAR DÍVIDA
+function editar(i){
+  let p=prompt("Editar pessoa",dividas[i].pessoa);
+  let v=prompt("Editar valor",dividas[i].valor);
+  let d=prompt("Editar data",dividas[i].data);
+
+  if(p && v && d){
+    dividas[i]={pessoa:p, valor:v, data:d};
+    localStorage.setItem("dividas",JSON.stringify(dividas));
+    mostrar();
+    mostrarCalculo();
+    gerarGrafico();
+  }
+}
+
+// EXCLUIR DÍVIDA
+function excluir(i){
+  if(confirm("Deseja realmente excluir essa dívida?")){
+    dividas.splice(i,1);
+    localStorage.setItem("dividas",JSON.stringify(dividas));
+    mostrar();
+    mostrarCalculo();
+    gerarGrafico();
+  }
+}
+
+// ABRIR CALCULADORA
+function abrirCalculadora(){
+  let c = document.getElementById("calculadora");
+  c.style.display = (c.style.display=="none") ? "block" : "none";
+  mostrarCalculo();
+  gerarGrafico();
+}
+
+// MOSTRAR CALCULADORA
+function mostrarCalculo(){
+  let lista = document.getElementById("listaCalc");
+  let total = 0;
+  lista.innerHTML="";
+  dividas.forEach(item=>{
+    total += Number(item.valor);
+    lista.innerHTML+=`
+      <div class="card">
+        💰 ${item.pessoa}<br>
+        💵 G$ ${item.valor}
+      </div>
+    `;
+  });
+  document.getElementById("total").innerText = total;
+}
+
+// GERAR GRÁFICO
+function gerarGrafico(){
+  let nomes = dividas.map(d=>d.pessoa);
+  let valores = dividas.map(d=>Number(d.valor));
+  let ctx = document.getElementById('graficoGastos').getContext('2d');
+  if(window.meuGrafico) window.meuGrafico.destroy();
+  window.meuGrafico = new Chart(ctx,{
+    type:'bar',
+    data:{
+      labels:nomes,
+      datasets:[{
+        label:'Valor da dívida',
+        data:valores,
+        backgroundColor:'#32cd32'
+      }]
+    },
+    options:{ responsive:true, plugins:{ legend:{display:false} } }
+  });
+}
+
+</script>
+</body>
+</html>
